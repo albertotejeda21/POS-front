@@ -1,12 +1,11 @@
-import { ProductList } from "./ProductList";
+import { useState } from "react";
+import { Login } from "./Login";
+import { Pos } from "./pos";
+import type { LoginResponse } from "./types";
 
 function App() {
-  return (
-    <div>
-      <h1>POS</h1>
-      <ProductList />
-    </div>
-  );
+  const [session, setSession] = useState<LoginResponse | null>(null);
+  return session === null ? <Login onLogin={setSession} /> : <Pos />;
 }
 
 export default App;
