@@ -3,6 +3,7 @@ import type { Register, Shift, Product, SaleRequest, Sale } from "./types";
 
 
 
+
 export function listRegisters(): Promise<Register[]> {
   return apiFetch<Register[]>("/api/registers");
 }

@@ -1,18 +1,32 @@
 import { useEffect, useReducer, useState } from "react";
-import { apiFetch } from "./api";
+import { apiFetch, ApiError } from "./api";
+
 import { cartReducer, cartTotals, type CartLine } from "./cart";
-import type { Page, Product } from "./types";
+import type { Page, Product, Sale } from "./types";
 import { CartView } from "./CartView";
 import { ScanInput } from "./ScanInput";
 
+import { createSale } from "./endpoints";
 
-export function Pos() {
+const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
+
+
+
+
+ export function Pos() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [cart, dispatch] = useReducer(cartReducer, [] as CartLine[]);
+  const [saleId, setSaleId] = useState<string>(() => crypto.randomUUID());
+  const [paying, setPaying] = useState<boolean>(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const [lastSale, setLastSale] = useState<Sale | null>(null);
+
+
+ const [cart, dispatch] = useReducer(cartReducer, [] as CartLine[]);
   const totals = cartTotals(cart);
+
 
   useEffect(() => {
     async function loadProducts() {
@@ -30,6 +44,38 @@ export function Pos() {
 
     loadProducts();
   }, []);
+
+
+  async function handleCharge() {
+    if (cart.length === 0 || paying) return;
+
+    setPaying(true);
+    setPayError(null);
+    try {
+      const sale = await createSale({
+        id: saleId,
+        registerId: REGISTER_ID,
+        items: cart.map((line) => ({
+          productId: line.product.id,
+          quantity: line.quantity,
+        })),
+      });
+
+      setLastSale(sale);
+      dispatch({ type: "clear" });
+      setSaleId(crypto.randomUUID());
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setPayError(err.message);
+      } else {
+        setPayError("No se pudo conectar. Reintenta: no se duplicará el cobro.");
+      }
+    } finally {
+      setPaying(false);
+    }
+  }
+
+
 
   if (loading) return <p>Cargando...</p>;
   if (error) return <p>Error: {error}</p>;
@@ -58,10 +104,17 @@ export function Pos() {
       </ul>
     </section>
 
-    <CartView cart={cart} totals={totals} dispatch={dispatch} />
-  </div>
+     <CartView cart={cart} totals={totals} dispatch={dispatch} />
+        <button onClick={handleCharge} disabled={cart.length === 0 || paying}>
+          {paying ? "Cobrando..." : "Cobrar"}
+        </button>
+        {payError && <p>{payError}</p>}
+        {lastSale && (
+          <p>
+            Venta #{lastSale.folio} — Total ${(lastSale.totalCents / 100).toFixed(2)}
+          </p>
+        )}
+      </div>
     </div>
-
-);
-
+  );
 }
