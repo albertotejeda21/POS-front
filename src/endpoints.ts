@@ -37,6 +37,18 @@ export function createSale(req: SaleRequest): Promise<Sale> {
   });
 }
 
+
+export async function findProductByBarcode(barcode: string): Promise<Product | null> {
+  try {
+    return await getProductByBarcode(barcode);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+
+
 /*
 
 export interface SaleRequest {
