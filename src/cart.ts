@@ -1,6 +1,6 @@
 import type { Product } from "./types";
 import { calculate } from "./calculator";
-
+import type { SaleTotals } from "./calculator";
 
 export interface CartLine {
   product: Product;

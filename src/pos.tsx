@@ -1,10 +1,14 @@
 import { useEffect, useReducer, useState } from "react";
 import { apiFetch, ApiError } from "./api";
 
+
+
 import { cartReducer, cartTotals, type CartLine } from "./cart";
 import type { Page, Product, Sale } from "./types";
 import { CartView } from "./CartView";
 import { ScanInput } from "./ScanInput";
+import { Ticket } from "./ticket"
+
 
 import { createSale } from "./endpoints";
 
@@ -109,11 +113,21 @@ const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
           {paying ? "Cobrando..." : "Cobrar"}
         </button>
         {payError && <p>{payError}</p>}
-        {lastSale && (
-          <p>
+      
+      
+      {lastSale && (
+  <> <p>
             Venta #{lastSale.folio} — Total ${(lastSale.totalCents / 100).toFixed(2)}
           </p>
-        )}
+    <button onClick={() => window.print()}>Imprimir ticket</button>
+    //<Ticket sale={lastSale} />
+  </>
+)}
+
+        
+
+
+
       </div>
     </div>
   );
