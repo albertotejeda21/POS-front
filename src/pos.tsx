@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import { apiFetch, ApiError } from "./api";
+import { saveCatalog } from "./offline/localStore";
 
 
 
@@ -39,6 +40,7 @@ const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
         setError(null);
         const page = await apiFetch<Page<Product>>("/api/products");
         setProducts(page.content);
+        await saveCatalog(page.content);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Error desconocido");
       } finally {

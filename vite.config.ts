@@ -1,12 +1,30 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
-// https://vite.dev/config/
+const apiProxy = { '/api': 'http://localhost:8080' }
+
 export default defineConfig({
-  plugins: [react()],
-  server: {
-    proxy: {
-      "/api": "http://localhost:8080",
-    },
-  },
-});
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      manifest: {
+        name: 'POS',
+        short_name: 'POS',
+        display: 'standalone',
+        start_url: '/',
+        theme_color: '#222222',
+        icons: [
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+        ],
+      },
+      workbox: {
+        navigateFallbackDenylist: [/^\/api/],
+      },
+    }),
+  ],
+  server: { proxy: apiProxy },
+  preview: { proxy: apiProxy },
+})
