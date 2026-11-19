@@ -25,3 +25,8 @@ export async function listPending(): Promise<PendingSale[]> {
 export async function countPending(): Promise<number> {
   return db.pendingSales.count();
 }
+
+export async function loadLocalCatalog(): Promise<Product[]> {
+  return db.products.toArray();
+}
+

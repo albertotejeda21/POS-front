@@ -1,7 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import { apiFetch, ApiError } from "./api";
-import { saveCatalog } from "./offline/localStore";
-
+import { saveCatalog, loadLocalCatalog } from "./offline/localStore";
 
 
 import { cartReducer, cartTotals, type CartLine } from "./cart";
@@ -18,7 +17,7 @@ const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
 
 
 
- export function Pos() {
+  export function Pos() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -28,29 +27,45 @@ const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
   const [payError, setPayError] = useState<string | null>(null);
   const [lastSale, setLastSale] = useState<Sale | null>(null);
 
+  const [source, setSource] = useState<"server" | "local">("server");
+
 
  const [cart, dispatch] = useReducer(cartReducer, [] as CartLine[]);
   const totals = cartTotals(cart);
 
 
-  useEffect(() => {
-    async function loadProducts() {
-      try {
-        setLoading(true);
-        setError(null);
-        const page = await apiFetch<Page<Product>>("/api/products");
-        setProducts(page.content);
-        await saveCatalog(page.content);
-      } catch (e) {
+ async function loadProducts() {
+  setLoading(true);
+  setError(null);
+  try {
+    const page = await apiFetch<Page<Product>>("/api/products?size=500");
+    setProducts(page.content);
+    setSource("server");
+    try {
+      await saveCatalog(page.content);
+    } catch (e) {
+      console.warn("No se pudo guardar el catálogo local", e);
+    }
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) {
+      setError(e.message);
+    } else {
+      const local = await loadLocalCatalog();
+      if (local.length > 0) {
+        setProducts(local);
+        setSource("local");
+      } else {
         setError(e instanceof Error ? e.message : "Error desconocido");
-      } finally {
-        setLoading(false);
       }
     }
+  } finally {
+    setLoading(false);
+  }
+}
 
-    loadProducts();
-  }, []);
-
+useEffect(() => {
+  loadProducts();
+}, []);
 
   async function handleCharge() {
     if (cart.length === 0 || paying) return;
@@ -97,6 +112,7 @@ const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
     { display: "flex", gap: 24 }}>
     <section>
       <h2>Productos</h2>
+      {source === "local" && <p>Sin conexión: usando el catálogo guardado</p>}
       <ScanInput onProduct={(p) => dispatch({ type: "add", product: p })} />
       <ul>
         {products.map((p) => (
@@ -116,6 +132,7 @@ const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
         </button>
         {payError && <p>{payError}</p>}
       
+      <button onClick={loadProducts}>Recargar</button>
       
       {lastSale && (
   <> <p>
