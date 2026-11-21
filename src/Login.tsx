@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { apiFetch, setToken, ApiError } from "./api";
+import { apiFetch, setToken, saveSession, ApiError } from "./api";
 import type { LoginResponse } from "./types";
+
 
 interface LoginProps {
   onLogin: (session: LoginResponse) => void;
@@ -20,12 +21,13 @@ export function Login({ onLogin }: LoginProps) {
     setError(null);
     setLoading(true);
     try {
-      const session = await apiFetch<LoginResponse>("/api/auth/login", {
-        method: "POST",
-        body:formData,
-      });
-      setToken(session.token);
-      onLogin(session);
+      const session = await apiFetch<LoginResponse>("/api/auth/login", 
+      { 
+      method: "POST",
+      body: formData });
+
+     saveSession(session);   
+      onLogin(session)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "No se pudo conectar");
     } finally {

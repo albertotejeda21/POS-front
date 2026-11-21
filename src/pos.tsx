@@ -1,12 +1,16 @@
 import { useEffect, useReducer, useState } from "react";
 import { apiFetch, ApiError } from "./api";
 import { saveCatalog, loadLocalCatalog } from "./offline/localStore";
+import { addPendingSale, nextLocalFolio } from "./offline/localStore";
 
+import { isServerDown } from "./offline/connectivity";
+import type { PendingSale } from "./offline/types";
 
 import { cartReducer, cartTotals, type CartLine } from "./cart";
-import type { Page, Product, Sale } from "./types";
+import type { Page, Product, Sale, SaleRequest } from "./types";
 import { CartView } from "./CartView";
 import { ScanInput } from "./ScanInput";
+import { money } from "./format";
 import { Ticket } from "./ticket"
 
 
@@ -30,11 +34,12 @@ const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
   const [source, setSource] = useState<"server" | "local">("server");
 
 
- const [cart, dispatch] = useReducer(cartReducer, [] as CartLine[]);
+const [cart, dispatch] = useReducer(cartReducer, [] as CartLine[]);
   const totals = cartTotals(cart);
 
+const [offlineSale, setOfflineSale] = useState<PendingSale | null>(null);
 
- async function loadProducts() {
+  async function loadProducts() {
   setLoading(true);
   setError(null);
   try {
@@ -43,22 +48,25 @@ const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
     setSource("server");
     try {
       await saveCatalog(page.content);
+      
     } catch (e) {
       console.warn("No se pudo guardar el catálogo local", e);
     }
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) {
-      setError(e.message);
+  if (!isServerDown(e)) {
+    setError(e instanceof Error ? e.message : "Error desconocido");
+  } else {
+    const local = await loadLocalCatalog();
+    if (local.length > 0) {
+      setProducts(local);
+      setSource("local");
     } else {
-      const local = await loadLocalCatalog();
-      if (local.length > 0) {
-        setProducts(local);
-        setSource("local");
-      } else {
-        setError(e instanceof Error ? e.message : "Error desconocido");
-      }
+      setError(e instanceof Error ? e.message : "Error desconocido");
     }
-  } finally {
+  }
+}
+  
+  finally {
     setLoading(false);
   }
 }
@@ -69,35 +77,54 @@ useEffect(() => {
 
   async function handleCharge() {
     if (cart.length === 0 || paying) return;
-
     setPaying(true);
     setPayError(null);
-    try {
-      const sale = await createSale({
-        id: saleId,
-        registerId: REGISTER_ID,
-        items: cart.map((line) => ({
-          productId: line.product.id,
-          quantity: line.quantity,
-        })),
-      });
 
-      setLastSale(sale);
-      dispatch({ type: "clear" });
-      setSaleId(crypto.randomUUID());
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setPayError(err.message);
+
+  const request: SaleRequest = {
+    id: saleId,
+    registerId: REGISTER_ID,
+    items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+  };
+
+ try {
+    const sale = await createSale(request);
+    setLastSale(sale);
+    setOfflineSale(null);
+    dispatch({ type: "clear" });
+    setSaleId(crypto.randomUUID());
+    //
+  } catch (err) {
+    if (isServerDown(err)) {
+      try {
+  const pending: PendingSale = {
+  id: request.id,
+  request,
+  localTotalCents: totals.totalCents,
+  createdAt: new Date().toISOString(),
+  status: "PENDING",
+  lastError: null,
+  folioLocal: nextLocalFolio(),
+
+
+  };
+
+   await addPendingSale(pending);
+          setOfflineSale(pending);
+          setLastSale(null);
+          dispatch({ type: "clear" });
+          setSaleId(crypto.randomUUID());
+          setPayError(null);
+        } catch {
+          setPayError("No se pudo guardar la venta localmente. NO entregues el producto.");
+        }
       } else {
-        setPayError("No se pudo conectar. Reintenta: no se duplicará el cobro.");
+        setPayError(err instanceof Error ? err.message : "Error desconocido");
       }
     } finally {
       setPaying(false);
     }
   }
-
-
-
   if (loading) return <p>Cargando...</p>;
   if (error) return <p>Error: {error}</p>;
 
@@ -107,6 +134,14 @@ useEffect(() => {
     <h1>POS cargado</h1>
 
     
+{offlineSale && (
+  <p>
+    Venta {offlineSale.folioLocal} guardada sin conexión, pendiente de enviar.
+    Total {money(offlineSale.localTotalCents)}
+  </p>
+)}
+
+
   <div style={
     
     { display: "flex", gap: 24 }}>
@@ -134,19 +169,19 @@ useEffect(() => {
       
       <button onClick={loadProducts}>Recargar</button>
       
+
+
+
       {lastSale && (
   <> <p>
             Venta #{lastSale.folio} — Total ${(lastSale.totalCents / 100).toFixed(2)}
           </p>
-    <button onClick={() => window.print()}>Imprimir ticket</button>
-    //<Ticket sale={lastSale} />
+        <button onClick={() => window.print()}>Imprimir ticket</button> 
+<Ticket sale={lastSale} />
   </>
 )}
 
         
-
-
-
       </div>
     </div>
   );

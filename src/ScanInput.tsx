@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { findProductByBarcode } from "./endpoints";
 import type { Product } from "./types";
+import { findLocalByBarcode } from "./offline/localStore";
+import { isServerDown } from "./offline/connectivity";
+
+
 
 interface ScanInputProps {
   onProduct: (product: Product) => void;
@@ -16,6 +20,15 @@ export function ScanInput({ onProduct }: ScanInputProps) {
     inputRef.current?.focus();      // foco al montar
   }, []);
 
+async function lookup(code: string): Promise<Product | null> {
+  try {
+    return await findProductByBarcode(code);
+  } catch (e) {
+    if (!isServerDown(e)) throw e;
+    return await findLocalByBarcode(code);
+  }
+}
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmed =code.trim() ;
@@ -24,9 +37,10 @@ export function ScanInput({ onProduct }: ScanInputProps) {
 
     setBusy(true);
     setMessage(null);
+    
     try {
-      const product = await findProductByBarcode(trimmed)
-      if (product === null) {
+      const product = await lookup(trimmed);
+        if (product === null) {
         setMessage(`Código no encontrado: ${trimmed}`);
       } else if (!product.active) {
         setMessage(`producto desactivado${product.name}`);
@@ -56,26 +70,5 @@ export function ScanInput({ onProduct }: ScanInputProps) {
     </form>
   );
 }
-
-
-
-
-/*
-stados: code (texto del input), message (string | null, para “no encontrado”) y busy (boolean).
-
-handleSubmit:
-
-e.preventDefault().
-const trimmed = code.trim(); si está vacío, no hagas nada.
-Llama a findProductByBarcode(trimmed) (la versión que devuelve Product | null).
-Si es null: setMessage("Código no encontrado: ...").
-Si existe: onProduct(product) y limpia el mensaje.
-En finally: setCode("") para dejar listo el siguiente escaneo, y setBusy(false).
-catch: errores reales (401, red) van a message.
-
-
-*/
-
-
 
 

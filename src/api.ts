@@ -1,9 +1,7 @@
-export interface LoginResponse {
-  token: string;
-  tokenType: string;
-  expiresInSeconds: number;
-  role: "OWNER" | "CASHIER";
-}
+
+import type { LoginResponse } from "./types";
+
+
 
 export interface Product {
   id: string;
@@ -22,15 +20,53 @@ export interface Page<T> {
   size: number;
 }
 
+const STORAGE_KEY = "pos-session";
 
-const BASE_URL = "";
+
 
 let token: string | null = null;
 export function setToken(t: string | null): void {
   token = t;
+}
 
+
+export function saveSession(session: LoginResponse): void {
+  setToken(session.token);
+  const data = {
+    session,
+    expiresAt: Date.now() + session.expiresInSeconds * 1000,
+  };
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+export function clearSession(): void {
+  setToken(null);
+  sessionStorage.removeItem(STORAGE_KEY);
+}
+
+export function restoreSession(): LoginResponse | null {
+  const raw = sessionStorage.getItem(STORAGE_KEY);
+  console.log("raw:", raw);
+  if (raw === null) return null;
+
+  try {
+    const data = JSON.parse(raw) as { session: LoginResponse; expiresAt: number };
+    if (Date.now() >= data.expiresAt) {
+      clearSession();
+      return null;
+    }
+    setToken(data.session.token);
+    return data.session;
+  } catch {
+    clearSession();   // datos corruptos
+    return null;
+  }
 
 }
+const BASE_URL = "";
+
+
+
 export class ApiError extends Error {
   status: number;
 
@@ -76,4 +112,5 @@ export async function apiFetch<T>(path: string, options: Options = {}): Promise<
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+
 

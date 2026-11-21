@@ -30,3 +30,10 @@ export async function loadLocalCatalog(): Promise<Product[]> {
   return db.products.toArray();
 }
 
+
+export function nextLocalFolio(): string {
+  const current = Number(localStorage.getItem("localFolio") ?? "0");
+  const next = current + 1;
+  localStorage.setItem("localFolio", String(next));
+  return "L-" + String(next).padStart(4, "0");
+}
