@@ -3,23 +3,6 @@ import type { LoginResponse } from "./types";
 
 
 
-export interface Product {
-  id: string;
-  barcode: string;
-  name: string;
-  priceCents: number;
-  taxType: "IVA_16" | "IVA_0" | "EXENTO";
-  active: boolean;
-}
-
-// Spring devuelve la paginación con más campos; solo declaramos los que usamos
-export interface Page<T> {
-  content: T[];
-  totalElements: number;
-  number: number;
-  size: number;
-}
-
 const STORAGE_KEY = "pos-session";
 
 
@@ -88,6 +71,9 @@ export async function apiFetch<T>(path: string, options: Options = {}): Promise<
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (token !== null) headers["Authorization"] = `Bearer ${token}`;
 
+
+
+
   const init: RequestInit = {
     method: options.method ?? "GET",
     headers,
@@ -96,21 +82,28 @@ export async function apiFetch<T>(path: string, options: Options = {}): Promise<
     init.body = JSON.stringify(options.body);
   }
 
-  const res = await fetch(`${BASE_URL}${path}`, init);
+const controller = new AbortController();
+const timer = setTimeout(() => controller.abort(), 8000);
+init.signal = controller.signal;
 
-  if (!res.ok) {
-    let message = `Error ${res.status}`;
-    try {
-    const problem = (await res.json()) as { detail?: string };
-      if (problem.detail) message = problem.detail;
-    } catch {
-      // la respuesta no traía JSON (por ejemplo un 401 sin cuerpo): dejamos el mensaje por defecto
+
+try{
+const res = await fetch(`${BASE_URL}${path}`, init);
+
+    if (!res.ok) {
+      let message = `Error ${res.status}`;
+      try {
+        const problem = (await res.json()) as { detail?: string };
+        if (problem.detail) message = problem.detail;
+      } catch {
+        // sin JSON
+      }
+      throw new ApiError(res.status, message);
     }
-    throw new ApiError(res.status, message);
+
+    if (res.status === 204) return undefined as T;
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(timer);
   }
-
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
 }
-
-

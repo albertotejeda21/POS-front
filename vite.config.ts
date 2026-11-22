@@ -1,9 +1,8 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const apiProxy = { '/api': 'http://localhost:8080' }
-
 export default defineConfig({
   plugins: [
     react(),
@@ -27,4 +26,7 @@ export default defineConfig({
   ],
   server: { proxy: apiProxy },
   preview: { proxy: apiProxy },
+  test: {
+    environment: 'jsdom',
+  },
 })

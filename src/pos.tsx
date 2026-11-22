@@ -12,11 +12,13 @@ import { CartView } from "./CartView";
 import { ScanInput } from "./ScanInput";
 import { money } from "./format";
 import { Ticket } from "./ticket"
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "./offline/db";
+import { useOnlineStatus } from "./offline/useOnlineStatus";
+import { PendingList } from "./offline/PendingList";
 
 
 import { createSale } from "./endpoints";
-
-const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
 
 
 
@@ -34,25 +36,41 @@ const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
   const [source, setSource] = useState<"server" | "local">("server");
 
 
-const [cart, dispatch] = useReducer(cartReducer, [] as CartLine[]);
+  const [cart, dispatch] = useReducer(cartReducer, [] as CartLine[]);
   const totals = cartTotals(cart);
 
-const [offlineSale, setOfflineSale] = useState<PendingSale | null>(null);
+  const [offlineSale, setOfflineSale] = useState<PendingSale | null>(null);
 
+  const [serverReachable, setServerReachable] = useState(true);
+  const online = useOnlineStatus();
+  const connected = online && serverReachable;
+  const pending = useLiveQuery(() => db.pendingSales.orderBy("createdAt").toArray(), []);
+
+  const pendingList = pending ?? [];
+  const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
+
+    
   async function loadProducts() {
   setLoading(true);
   setError(null);
   try {
     const page = await apiFetch<Page<Product>>("/api/products?size=500");
     setProducts(page.content);
+    setServerReachable(true)
     setSource("server");
     try {
       await saveCatalog(page.content);
       
     } catch (e) {
-      console.warn("No se pudo guardar el catálogo local", e);
-    }
-  } catch (e) {
+    if (!isServerDown(e)) {
+    setError(e instanceof Error ?e.message: "no se pudo cargar el catalogo");   // el servidor respondió con un error: sigue alcanzable
+  } else {
+    setServerReachable(false);     // <-- no responde
+    const local = await loadLocalCatalog();
+  }
+  }
+    
+    } catch (e) {
   if (!isServerDown(e)) {
     setError(e instanceof Error ? e.message : "Error desconocido");
   } else {
@@ -132,19 +150,15 @@ useEffect(() => {
 
     <div>
     <h1>POS cargado</h1>
-
     
-{offlineSale && (
-  <p>
-    Venta {offlineSale.folioLocal} guardada sin conexión, pendiente de enviar.
-    Total {money(offlineSale.localTotalCents)}
-  </p>
-)}
+    <p>
+      {connected ? "🟢 En línea" : "🔴 Sin conexión o servidor no disponible"}
+      {" · "}Pendientes: {pendingList.length}
+    </p>
 
-
-  <div style={
+    <div style={{ display: "flex", gap: 24 }}>
+      
     
-    { display: "flex", gap: 24 }}>
     <section>
       <h2>Productos</h2>
       {source === "local" && <p>Sin conexión: usando el catálogo guardado</p>}
@@ -161,7 +175,7 @@ useEffect(() => {
       </ul>
     </section>
 
-     <CartView cart={cart} totals={totals} dispatch={dispatch} />
+    <CartView cart={cart} totals={totals} dispatch={dispatch} />
         <button onClick={handleCharge} disabled={cart.length === 0 || paying}>
           {paying ? "Cobrando..." : "Cobrar"}
         </button>
@@ -169,8 +183,6 @@ useEffect(() => {
       
       <button onClick={loadProducts}>Recargar</button>
       
-
-
 
       {lastSale && (
   <> <p>
@@ -181,8 +193,19 @@ useEffect(() => {
   </>
 )}
 
-        
-      </div>
+
     </div>
+
+<PendingList pending={pendingList} />
+    
+{offlineSale && (
+  <p>
+    Venta {offlineSale.folioLocal} guardada sin conexión, pendiente de enviar.
+    Total {money(offlineSale.localTotalCents)}
+  </p>
+)}
+
+
+</div>
   );
 }
