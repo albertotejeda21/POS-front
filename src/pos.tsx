@@ -1,6 +1,6 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useState, useRef } from "react";
 import { apiFetch, ApiError } from "./api";
-import { saveCatalog, loadLocalCatalog } from "./offline/localStore";
+import { saveCatalog, loadLocalCatalog, removePending, resetStuckSyncing} from "./offline/localStore";
 import { addPendingSale, nextLocalFolio } from "./offline/localStore";
 
 import { isServerDown } from "./offline/connectivity";
@@ -20,8 +20,9 @@ import { PendingList } from "./offline/PendingList";
 
 import { createSale } from "./endpoints";
 
+import { syncPending, type SyncResult } from "./offline/sync";
 
-
+import { updatePending} from "./offline/localStore";
 
   export function Pos() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -49,42 +50,67 @@ import { createSale } from "./endpoints";
   const pendingList = pending ?? [];
   const REGISTER_ID = "00000000-0000-0000-0000-000000000001";
 
+  const [syncing, setSyncing] = useState<boolean>(false);
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
+  const wasReachable = useRef<boolean>(true);
+
     
-  async function loadProducts() {
+
+
+useEffect(() => {
+  resetStuckSyncing().then(runSync);
+}, []);
+
+useEffect(() => {
+  runSync();
+}, []);
+
+//
+async function handleRetry(id: string) {
+  await updatePending(id, { status: "PENDING", lastError: null });
+  runSync();
+}
+
+async function handleDiscard(sale: PendingSale) {
+  const ok = window.confirm(
+    `Descartar la venta ${sale.folioLocal} por ${money(sale.localTotalCents)}? Ese cobro se perderá.`
+  );
+
+  if (ok) await removePending(sale.id);
+  if (offlineSale?.id === sale.id){
+
+    setOfflineSale(null);
+  }
+}
+//
+ async function loadProducts() {
   setLoading(true);
   setError(null);
   try {
     const page = await apiFetch<Page<Product>>("/api/products?size=500");
     setProducts(page.content);
-    setServerReachable(true)
+    setServerReachable(true);
     setSource("server");
     try {
       await saveCatalog(page.content);
-      
     } catch (e) {
-    if (!isServerDown(e)) {
-    setError(e instanceof Error ?e.message: "no se pudo cargar el catalogo");   // el servidor respondió con un error: sigue alcanzable
-  } else {
-    setServerReachable(false);     // <-- no responde
-    const local = await loadLocalCatalog();
-  }
-  }
-    
-    } catch (e) {
-  if (!isServerDown(e)) {
-    setError(e instanceof Error ? e.message : "Error desconocido");
-  } else {
-    const local = await loadLocalCatalog();
-    if (local.length > 0) {
-      setProducts(local);
-      setSource("local");
-    } else {
-      setError(e instanceof Error ? e.message : "Error desconocido");
+      console.warn("No se pudo guardar el catálogo local", e);  
     }
-  }
-}
-  
-  finally {
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "No se pudo cargar el catálogo";
+    if (!isServerDown(e)) {
+      setError(msg);                 // el servidor respondió con error: sigue alcanzable
+    } else {
+      setServerReachable(false);     // no responde
+      const local = await loadLocalCatalog();
+      if (local.length > 0) {
+        setProducts(local);
+        setSource("local");
+      } else {
+        setError(msg);
+      }
+    }
+  } finally {
     setLoading(false);
   }
 }
@@ -105,7 +131,7 @@ useEffect(() => {
     items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
   };
 
- try {
+try {
     const sale = await createSale(request);
     setLastSale(sale);
     setOfflineSale(null);
@@ -152,9 +178,21 @@ useEffect(() => {
     <h1>POS cargado</h1>
     
     <p>
+
       {connected ? "🟢 En línea" : "🔴 Sin conexión o servidor no disponible"}
       {" · "}Pendientes: {pendingList.length}
     </p>
+
+<button onClick={runSync} disabled={syncing || pendingList.length === 0}>
+  {syncing ? "Sincronizando..." : "Sincronizar ahora"}
+</button>
+{syncResult && (
+  <p>
+    Enviadas: {syncResult.sent} · Rechazadas: {syncResult.failed} · Pendientes: {syncResult.remaining}
+  </p>
+)}
+
+
 
     <div style={{ display: "flex", gap: 24 }}>
       
@@ -194,18 +232,46 @@ useEffect(() => {
 )}
 
 
+
     </div>
 
-<PendingList pending={pendingList} />
-    
-{offlineSale && (
+
+
+
+<PendingList pending={pendingList} onRetry={handleRetry} onDiscard={handleDiscard} />
+
+
+{offlineSale && pendingList.some((s) => s.id === offlineSale.id) && (
+
   <p>
     Venta {offlineSale.folioLocal} guardada sin conexión, pendiente de enviar.
     Total {money(offlineSale.localTotalCents)}
+
+
+
+
   </p>
 )}
 
 
 </div>
   );
+
+  
+ async function runSync() {
+  if (syncing) return;
+  setSyncing(true);
+  try {
+    const result = await syncPending();
+    setSyncResult(result);
+    if (result.sent > 0) {
+      await loadProducts();   // opcional: refresca catálogo y stock con datos del servidor
+    }
+  } finally {
+    setSyncing(false);
+  }
 }
+
+
+}
+

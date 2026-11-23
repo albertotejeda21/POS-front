@@ -37,3 +37,15 @@ export function nextLocalFolio(): string {
   localStorage.setItem("localFolio", String(next));
   return "L-" + String(next).padStart(4, "0");
 }
+
+export async function updatePending(id: string, changes: Partial<PendingSale>): Promise<void> {
+  await db.pendingSales.update(id, changes);
+}
+
+export async function removePending(id: string): Promise<void> {
+  await db.pendingSales.delete(id);
+}
+
+export async function resetStuckSyncing(): Promise<void> {
+  await db.pendingSales.where("status").equals("SYNCING").modify({ status: "PENDING" });
+}
