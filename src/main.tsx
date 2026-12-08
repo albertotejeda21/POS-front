@@ -4,9 +4,14 @@ import './index.css'
 import App from './App.tsx'
 import { BridgeClient } from './bridge/bridgeClient.ts'
 
-const client = new BridgeClient(import.meta.env.VITE_BRIDGE_URL, import.meta.env.VITE_BRIDGE_TOKEN);
-client.subscribe((s) => console.log("bridge:", s));
+const client = new BridgeClient(
+  import.meta.env.VITE_BRIDGE_URL,
+  import.meta.env.VITE_BRIDGE_TOKEN,
+);
 client.connect();
+
+
+
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
