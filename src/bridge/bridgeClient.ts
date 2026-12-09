@@ -93,16 +93,27 @@ connect(): void {
     
     // onerror: no hace falta, onclose siempre se dispara después
   }
-
-    close(): void {
-    this.closedByUser = true;
-      if (this.retryTimer) {
-      clearTimeout(this.retryTimer);
-      this.retryTimer = null;
+close(): void {
+  this.closedByUser = true;
+  if (this.retryTimer) {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
   }
-  this.socket?.close();
-
-    }
+  const socket = this.socket;
+  this.socket = null;
+  if (socket) {
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.close();
+  }
+  for (const p of this.pending.values()) {
+    clearTimeout(p.timer);
+    p.reject(new Error("Conexión cerrada"));
+  }
+  this.pending.clear();
+  this.setStatus("disconnected");
+}
 
     private scheduleReconnect(): void {
     if (this.retryTimer) return; // ya hay uno pendiente
