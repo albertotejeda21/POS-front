@@ -44,7 +44,7 @@ connect(): void {
     if (this.socket) return;
         this.closedByUser = false;
 
-       
+      
 
     this.setStatus("connecting");
     const socket = new WebSocket(

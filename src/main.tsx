@@ -4,11 +4,6 @@ import './index.css'
 import App from './App.tsx'
 import { BridgeClient } from './bridge/bridgeClient.ts'
 
-const client = new BridgeClient(
-  import.meta.env.VITE_BRIDGE_URL,
-  import.meta.env.VITE_BRIDGE_TOKEN,
-);
-client.connect();
 
 
 
