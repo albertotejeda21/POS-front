@@ -4,7 +4,7 @@ type Listener = (status: BridgeStatus) => void;
 
 type Pending = {
   resolve: (r: BridgeResponse) => void;
-  reject: (e: Error) => void;
+  reject: (e: Error) => void
   timer: ReturnType<typeof setTimeout>;
 };
 
