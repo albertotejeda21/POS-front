@@ -24,6 +24,12 @@ import { syncPending, type SyncResult } from "./offline/sync";
 
 import { updatePending} from "./offline/localStore";
 
+
+import { bridge } from "./bridge";
+import { printTicket, type PrintOutcome } from "./bridge/printTicket";
+import { toTicketSale } from "./bridge/toTicketSale";
+
+
   export function Pos() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -54,16 +60,26 @@ import { updatePending} from "./offline/localStore";
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
   const wasReachable = useRef<boolean>(true);
 
+  const [printing, setPrinting] = useState(false);
+  const [printMsg, setPrintMsg] = useState<string | null>(null);
     
 
+  const messages: Record<PrintOutcome, string> = {
+  bridge: "Ticket impreso",
+  browser: "Impreso con el navegador (impresora no disponible)",
+  failed: "No se pudo imprimir. La venta quedó guardada; usa Reimprimir.",
+};
+
+
+useEffect(() => {
+  if (lastSale) void print(lastSale);
+}, [lastSale]
+);
 
 useEffect(() => {
   resetStuckSyncing().then(runSync);
 }, []);
 
-useEffect(() => {
-  runSync();
-}, []);
 
 //
 async function handleRetry(id: string) {
@@ -172,6 +188,28 @@ try {
   if (loading) return <p>Cargando...</p>;
   if (error) return <p>Error: {error}</p>;
 
+
+async function print(sale: Sale) {
+  if (printing) return;
+  setPrinting(true);
+  setPrintMsg(null);
+  try {
+    const outcome = await printTicket(
+      toTicketSale(sale),
+      { storeName: "Mi tiendita" },
+      bridge,
+    );
+    setPrintMsg(messages[outcome]); 
+
+
+  } finally {
+
+    setPrinting(false );
+  }
+}
+
+
+
   return   (
 
     <div>
@@ -223,17 +261,20 @@ try {
       
 
       {lastSale && (
-  <> <p>
-            Venta #{lastSale.folio} — Total ${(lastSale.totalCents / 100).toFixed(2)}
-          </p>
-        <button onClick={() => window.print()}>Imprimir ticket</button> 
-<Ticket sale={lastSale} />
-  </>
-)}
+   <div>
+    <div>
+        Venta #{lastSale.folio} — Total ${(lastSale.totalCents / 100).toFixed(2)}
+</div>
+      {printMsg && <p role="status">{printMsg}</p>}
 
-
-
-    </div>
+      <button onClick={() => void print(lastSale)} disabled={printing}>
+      {printing ? "Imprimiendo..." : "Reimprimir"}
+      </button>
+            <Ticket sale={lastSale} />
+          </div>
+    )}
+  
+    </div>;
 
 
 

@@ -18,11 +18,10 @@ export async function printTicket(
 
     const lines = buildTicketLines(sale, opts);
 
-
-
     if (bridge.getStatus() === "connected") {
 
         try {
+            
             const res = await bridge.request("print", { lines, cut: true });
 
             if (res.ok) return "bridge";
@@ -33,28 +32,17 @@ export async function printTicket(
         }
     }
 
+        try { 
+//await new Promise<void>((r) => setTimeout(r, 250));
 
-
-        try { window.print(); return "browser"; }
+            window.print()
+            
+            ; return "browser"; }
         catch { return "failed"; }
     }
 
 
 
-
-// 1. Si bridge.getStatus() === "connected":
-//      try {
-//        const res = await bridge.request("print", { lines, cut: true });
-//        if (res.ok) return "bridge";
-//        // res.ok === false: registrar res.error?.code (console.warn, sin datos sensibles)
-//        // y caer al respaldo
-//      } catch {
-//        // timeout o "Conexión cerrada": caer al respaldo
-//      }
-
-// 2. Respaldo:
-//      try { window.print(); return "browser"; }
-//      catch { return "failed"; }
 
 
 
