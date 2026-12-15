@@ -20,7 +20,7 @@ it("conectado y ok:true imprime por el puente", async () => {
 
   const fakeBridge: PrintBridge = {
     getStatus: () => "connected",
-    request: async () => ({ id: "1", type: "result", ok: true, error: null }),
+    request: async () => ({ id: "1", type: "result", ok: true, error: null, data:null }),
   };
 
   const outcome = await printTicket(sale, opts, fakeBridge);
@@ -52,8 +52,8 @@ it("ok:false cae al respaldo", async () => {
   const fakeBridge: PrintBridge = {
     getStatus: () => "connected",
     request: async () => ({
-      id: "1", type: "result", ok: false,
-      error: { code: "PRINTER_ERROR", message: "x" },
+      id: "1", type: "result", ok: false, data: null ,
+      error: { code: "PRINTER_ERROR", message: "x"},
     }),
   };
 

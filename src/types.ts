@@ -84,6 +84,7 @@ export interface Sale {
   createdAt: string;          // fecha ISO como texto
   cancelledBy: string | null; 
   items: SaleItem[];
+  
 }
 
 /*

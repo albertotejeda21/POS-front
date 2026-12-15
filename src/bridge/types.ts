@@ -8,7 +8,9 @@ export type BridgeErrorCode =
   | "UNKNOWN_TYPE"
   | "NOT_IMPLEMENTED"
   | "PRINTER_ERROR"
-  | "INTERNAL";
+  | "INTERNAL"
+  | "SCALE_TIMEOUT"   // nuevo
+  | "SCALE_ERROR";     // nuevo
 
 export type BridgeError = {
   code: BridgeErrorCode;
@@ -21,6 +23,8 @@ export type BridgeResponse = {
   type: "result";
   ok: boolean;
   error: BridgeError | null;
+  data: unknown;      // nuevo
+
 };
 
 // Tipos de petición
