@@ -2,7 +2,7 @@ import type { Sale } from "./types";
 import { money } from "./format";
 import "./ticket.css";
 
-const BUSINESS_NAME = "tiendita ";  
+import { BUSINESS_NAME } from "./config";
 
 interface TicketProps {
   sale: Sale;

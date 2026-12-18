@@ -28,6 +28,7 @@ import { updatePending} from "./offline/localStore";
 import { bridge } from "./bridge";
 import { printTicket, type PrintOutcome } from "./bridge/printTicket";
 import { toTicketSale } from "./bridge/toTicketSale";
+import { BUSINESS_NAME } from "./config";
 
 
   export function Pos() {
@@ -196,7 +197,7 @@ async function print(sale: Sale) {
   try {
     const outcome = await printTicket(
       toTicketSale(sale),
-      { storeName: "Mi tiendita" },
+      { storeName: BUSINESS_NAME },
       bridge,
     );
     setPrintMsg(messages[outcome]); 
